@@ -45,13 +45,13 @@ class Unit:
         self.ranged_attack = ranged_attack
         self.melee_attack = melee_attack
         self.defense = defense
-        self.current_movement = movement
+        self.current_movement = float(movement)
         self.custom_properties = custom_properties or {}
         self.position = None  # Will be set when placed on map
     
     def reset_movement(self):
         """Reset movement points to maximum at the start of a turn."""
-        self.current_movement = self.movement
+        self.current_movement = float(self.movement)
     
     def move(self, cost: float) -> bool:
         """

@@ -219,6 +219,38 @@ class TestGame(unittest.TestCase):
         
         self.assertEqual(game.victory_points["Player1"], 5)
         self.assertEqual(game.victory_points["Player2"], 3)
+    
+    def test_deterministic_combat(self):
+        """Test that seeded random produces deterministic combat results."""
+        game_map1 = HexMap(10, 10)
+        game_map2 = HexMap(10, 10)
+        
+        # Create two games with the same seed
+        game1 = Game(game_map1, ["P1", "P2"], random_seed=42)
+        game2 = Game(game_map2, ["P1", "P2"], random_seed=42)
+        
+        # Set up identical scenarios
+        coord1 = HexCoordinate(5, 5)
+        coord2 = HexCoordinate(6, 5)
+        
+        game_map1.set_tile(coord1, HexTile(TerrainType.PLAINS))
+        game_map1.set_tile(coord2, HexTile(TerrainType.PLAINS))
+        game_map2.set_tile(coord1, HexTile(TerrainType.PLAINS))
+        game_map2.set_tile(coord2, HexTile(TerrainType.PLAINS))
+        
+        attacker1 = Unit("Att1", 3, 0, 5, 3)
+        defender1 = Unit("Def1", 3, 0, 4, 3)
+        attacker2 = Unit("Att2", 3, 0, 5, 3)
+        defender2 = Unit("Def2", 3, 0, 4, 3)
+        
+        # Both games should produce identical results
+        result1 = game1.resolve_melee_combat(attacker1, coord1, defender1, coord2)
+        result2 = game2.resolve_melee_combat(attacker2, coord1, defender2, coord2)
+        
+        self.assertEqual(result1.attacker_hits, result2.attacker_hits)
+        self.assertEqual(result1.defender_hits, result2.defender_hits)
+        self.assertEqual(result1.attacker_destroyed, result2.attacker_destroyed)
+        self.assertEqual(result1.defender_destroyed, result2.defender_destroyed)
 
 
 if __name__ == "__main__":

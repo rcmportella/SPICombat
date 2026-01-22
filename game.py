@@ -31,13 +31,14 @@ class Game:
     Main game controller managing turns and gameplay.
     """
     
-    def __init__(self, hex_map: HexMap, players: List[str]):
+    def __init__(self, hex_map: HexMap, players: List[str], random_seed: Optional[int] = None):
         """
         Initialize a game.
         
         Args:
             hex_map: The game map
             players: List of player names/identifiers
+            random_seed: Optional seed for random number generator (for reproducible games)
         """
         self.hex_map = hex_map
         self.players = players
@@ -46,6 +47,7 @@ class Game:
         self.current_phase = TurnPhase.MOVEMENT
         self.player_units: dict = {player: [] for player in players}
         self.victory_points: dict = {player: 0 for player in players}
+        self.random = random.Random(random_seed)
     
     def get_current_player(self) -> str:
         """Get the current player's identifier."""
@@ -98,8 +100,8 @@ class Game:
         defense_strength = defender.get_effective_defense(terrain_bonus)
         
         # Simple combat resolution using dice rolls (d6)
-        attacker_roll = random.randint(1, 6)
-        defender_roll = random.randint(1, 6)
+        attacker_roll = self.random.randint(1, 6)
+        defender_roll = self.random.randint(1, 6)
         
         attacker_total = attack_strength + attacker_roll
         defender_total = defense_strength + defender_roll
@@ -141,7 +143,7 @@ class Game:
         defense_strength = defender.get_effective_defense(terrain_bonus)
         
         # Ranged combat - defender doesn't counterattack
-        attacker_roll = random.randint(1, 6)
+        attacker_roll = self.random.randint(1, 6)
         attacker_total = attack_strength + attacker_roll
         
         # Determine if hit
