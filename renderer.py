@@ -13,29 +13,36 @@ from units import Team, UnitType
 class GameRenderer:
     """Handles rendering the game using pygame."""
     
-    def __init__(self, game_state: GameState, hex_size: int = 40):
+    def __init__(self, game_state: GameState, hex_size: int = 40, screen_width: int = 1280, screen_height: int = 720):
         pygame.init()
         
         self.game_state = game_state
         self.hex_size = hex_size
         
-        # Calculate actual map dimensions
-        map_width = hex_size * 3/2 * (game_state.grid.width - 1) + hex_size * 2
-        map_height = hex_size * math.sqrt(3) * game_state.grid.height + hex_size
+        # Fixed screen size
+        self.ui_panel_width = 300
+        self.screen_width = screen_width
+        self.screen_height = screen_height
         
-        # Add padding and UI panel
-        ui_panel_width = 300
-        padding = 40
-        
-        window_width = int(map_width + ui_panel_width + padding * 2)
-        window_height = int(map_height + padding * 2)
-        
-        self.screen = pygame.display.set_mode((window_width, window_height))
+        self.screen = pygame.display.set_mode((screen_width, screen_height))
         pygame.display.set_caption("SPICombat - Hexagonal Wargame")
         
-        # Center the map with proper offset
-        self.offset_x = padding + hex_size
-        self.offset_y = padding + hex_size
+        # Calculate actual map dimensions for camera bounds
+        self.map_width = hex_size * 3/2 * (game_state.grid.width - 1) + hex_size * 2
+        self.map_height = hex_size * math.sqrt(3) * game_state.grid.height + hex_size
+        
+        # Camera system - tracks top-left corner of viewport
+        self.camera_x = 0
+        self.camera_y = 0
+        self.camera_speed = 20  # pixels per movement
+        
+        # Base offset for map padding
+        self.base_offset_x = hex_size
+        self.base_offset_y = hex_size
+        
+        # Current offset (base + camera)
+        self.offset_x = self.base_offset_x
+        self.offset_y = self.base_offset_y
         
         # Colors
         self.COLOR_SELECTED = (255, 255, 0)  # Yellow
@@ -68,13 +75,44 @@ class GameRenderer:
     def hex_to_pixel(self, coord: HexCoord) -> Tuple[float, float]:
         """Convert hex coordinates to screen pixel coordinates."""
         x, y = coord.to_pixel(self.hex_size)
-        return (x + self.offset_x, y + self.offset_y)
+        return (x + self.offset_x - self.camera_x, y + self.offset_y - self.camera_y)
     
     def pixel_to_hex(self, x: float, y: float) -> HexCoord:
         """Convert screen pixel coordinates to hex coordinates."""
-        adj_x = x - self.offset_x
-        adj_y = y - self.offset_y
+        adj_x = x - self.offset_x + self.camera_x
+        adj_y = y - self.offset_y + self.camera_y
         return HexCoord.from_pixel(adj_x, adj_y, self.hex_size)
+    
+    def move_camera(self, dx: int, dy: int):
+        """Move the camera by dx, dy pixels."""
+        self.camera_x += dx
+        self.camera_y += dy
+        self._clamp_camera()
+    
+    def _clamp_camera(self):
+        """Ensure camera stays within map bounds."""
+        # Calculate viewport size (excluding UI panel)
+        viewport_width = self.screen_width - self.ui_panel_width
+        viewport_height = self.screen_height
+        
+        # Calculate max camera positions
+        max_camera_x = max(0, self.map_width - viewport_width + self.base_offset_x * 2)
+        max_camera_y = max(0, self.map_height - viewport_height + self.base_offset_y * 2)
+        
+        # Clamp camera position
+        self.camera_x = max(0, min(self.camera_x, max_camera_x))
+        self.camera_y = max(0, min(self.camera_y, max_camera_y))
+    
+    def is_hex_visible(self, coord: HexCoord) -> bool:
+        """Check if a hex is visible in the current viewport."""
+        pixel_pos = self.hex_to_pixel(coord)
+        viewport_width = self.screen_width - self.ui_panel_width
+        
+        # Add margin for hexes partially visible
+        margin = self.hex_size * 2
+        
+        return (-margin <= pixel_pos[0] <= viewport_width + margin and
+                -margin <= pixel_pos[1] <= self.screen_height + margin)
     
     def draw_hexagon(self, surface, center: Tuple[float, float], 
                      color: Tuple[int, int, int], border_color: Tuple[int, int, int] = None,
@@ -95,7 +133,7 @@ class GameRenderer:
     def draw_map(self):
         """Draw the hex map with terrain."""
         for coord, tile in self.game_state.grid.hexes.items():
-            if tile:
+            if tile and self.is_hex_visible(coord):  # Only draw visible hexes
                 center = self.hex_to_pixel(coord)
                 color = tile.properties.color
                 
@@ -122,7 +160,7 @@ class GameRenderer:
         overlay.set_colorkey((0, 0, 0))
         
         for coord in self.game_state.reachable_hexes:
-            if coord != self.game_state.selected_unit.position:
+            if coord != self.game_state.selected_unit.position and self.is_hex_visible(coord):
                 center = self.hex_to_pixel(coord)
                 self.draw_hexagon(overlay, center, self.COLOR_REACHABLE)
         
@@ -139,6 +177,16 @@ class GameRenderer:
         overlay.set_colorkey((0, 0, 0))
         
         for coord in self.game_state.attackable_hexes:
+            if self.is_hex_visible(coord):
+                center = self.hex_to_pixel(coord)
+                self.draw_hexagon(overlay, center, self.COLOR_ATTACKABLE)
+        
+        self.screen.blit(overlay, (0, 0))
+        overlay.set_alpha(80)
+        overlay.fill((0, 0, 0, 0))
+        overlay.set_colorkey((0, 0, 0))
+        
+        for coord in self.game_state.attackable_hexes:
             center = self.hex_to_pixel(coord)
             self.draw_hexagon(overlay, center, self.COLOR_ATTACKABLE)
         
@@ -147,56 +195,56 @@ class GameRenderer:
     def draw_units(self):
         """Draw all units on the map."""
         for unit in self.game_state.units.values():
-            if unit.is_alive:
+            if unit.is_alive and self.is_hex_visible(unit.position):  # Only draw visible units
                 center = self.hex_to_pixel(unit.position)
                 square_size = self.hex_size * 0.8
                 
-            # Try to draw image, fall back to square if not available
-            if self.unit_images and (unit.unit_type, unit.team) in self.unit_images:
-                image = self.unit_images[(unit.unit_type, unit.team)]
-                image_rect = image.get_rect(center=center)
-                self.screen.blit(image, image_rect)
-            else:
-                # Draw unit square
-                color = (0, 100, 255) if unit.team == Team.BLUE else (255, 50, 50)
+                # Try to draw image, fall back to square if not available
+                if self.unit_images and (unit.unit_type, unit.team) in self.unit_images:
+                    image = self.unit_images[(unit.unit_type, unit.team)]
+                    image_rect = image.get_rect(center=center)
+                    self.screen.blit(image, image_rect)
+                else:
+                    # Draw unit square
+                    color = (0, 100, 255) if unit.team == Team.BLUE else (255, 50, 50)
+                    
+                    rect = pygame.Rect(
+                        center[0] - square_size / 2,
+                        center[1] - square_size / 2,
+                        square_size,
+                        square_size
+                    )
+                    pygame.draw.rect(self.screen, color, rect)
+                    pygame.draw.rect(self.screen, (255, 255, 255), rect, 2)
+                    
+                    # Draw unit type icon (simplified)
+                    icon_map = {
+                        UnitType.INFANTRY: "I",
+                        UnitType.CAVALRY: "C",
+                        UnitType.ARTILLERY: "A",
+                        UnitType.ARMOR: "T",
+                        UnitType.RECON: "R",
+                        UnitType.ANTI_TANK: "AT"
+                    }
+                    
+                    icon_text = icon_map.get(unit.unit_type, "?")
+                    text_surface = self.font_small.render(icon_text, True, (255, 255, 255))
+                    text_rect = text_surface.get_rect(center=center)
+                    self.screen.blit(text_surface, text_rect)
                 
-                rect = pygame.Rect(
-                    center[0] - square_size / 2,
-                    center[1] - square_size / 2,
-                    square_size,
-                    square_size
-                )
-                pygame.draw.rect(self.screen, color, rect)
-                pygame.draw.rect(self.screen, (255, 255, 255), rect, 2)
+                # Draw HP bar (for both images and squares)
+                hp_ratio = unit.get_strength_ratio()
+                bar_width = square_size
+                bar_height = 4
+                bar_x = center[0] - bar_width / 2
+                bar_y = center[1] + square_size / 2 + 4
                 
-                # Draw unit type icon (simplified)
-                icon_map = {
-                    UnitType.INFANTRY: "I",
-                    UnitType.CAVALRY: "C",
-                    UnitType.ARTILLERY: "A",
-                    UnitType.ARMOR: "T",
-                    UnitType.RECON: "R",
-                    UnitType.ANTI_TANK: "AT"
-                }
-                
-                icon_text = icon_map.get(unit.unit_type, "?")
-                text_surface = self.font_small.render(icon_text, True, (255, 255, 255))
-                text_rect = text_surface.get_rect(center=center)
-                self.screen.blit(text_surface, text_rect)
-            
-            # Draw HP bar (for both images and squares)
-            hp_ratio = unit.get_strength_ratio()
-            bar_width = square_size
-            bar_height = 4
-            bar_x = center[0] - bar_width / 2
-            bar_y = center[1] + square_size / 2 + 4
-            
-            # Background
-            pygame.draw.rect(self.screen, (100, 0, 0), 
-                           (bar_x, bar_y, bar_width, bar_height))
-            # HP
-            pygame.draw.rect(self.screen, (0, 255, 0),
-                           (bar_x, bar_y, bar_width * hp_ratio, bar_height))
+                # Background
+                pygame.draw.rect(self.screen, (100, 0, 0), 
+                               (bar_x, bar_y, bar_width, bar_height))
+                # HP
+                pygame.draw.rect(self.screen, (0, 255, 0),
+                               (bar_x, bar_y, bar_width * hp_ratio, bar_height))
     
     def draw_ui_panel(self):
         """Draw the UI panel on the right side."""

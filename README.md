@@ -5,6 +5,9 @@ A Python-based framework for turn-based wargames on hexagonal maps, inspired by 
 ## Features
 
 - **Hexagonal Grid System**: Rectangular layout using odd-q offset coordinates for efficient hex map management
+- **Full-Screen Display**: Automatically adapts to your screen resolution
+- **Camera System**: Pan large maps with arrow keys or WASD for smooth navigation
+- **Map Editor**: Visual tool to create custom battle maps with terrain painting
 - **Terrain Effects**: Multiple terrain types (plains, forests, hills, mountains, etc.) that affect:
   - Unit movement costs
   - Defense bonuses
@@ -27,6 +30,7 @@ A Python-based framework for turn-based wargames on hexagonal maps, inspired by 
   - Movement and attack range highlighting
   - Health bars for all units
   - UI panel with game information
+- **Custom Map Support**: Load and save custom maps in JSON format
 
 ## Installation
 
@@ -48,16 +52,49 @@ sudo apt install python3-pygame
 
 ## Running the Game
 
+### Main Game
+
 ```bash
-python main.py
+# Play with randomly generated terrain
+python3 main.py
+
+# Play with a custom map
+python3 main.py --map maps/custom_map.json
+
+# Specify map size (if not using custom map)
+python3 main.py --width 25 --height 20
 ```
+
+### Map Editor
+
+Create custom battle maps with the visual editor:
+
+```bash
+# Start with default size (15x12)
+python3 map_editor.py
+
+# Start with custom size
+python3 map_editor.py --width 30 --height 25
+```
+
+See [MAP_EDITOR.md](MAP_EDITOR.md) for detailed editor instructions.
 
 ## Controls
 
+### Main Game
 - **Left Click**: Select unit or issue move/attack command
+- **Arrow Keys / WASD**: Pan camera (for large maps)
 - **SPACE**: Advance to next phase
 - **ESC**: Deselect current unit
 - **Q**: Quit game
+
+### Map Editor
+- **Left Click**: Paint terrain / Select terrain type
+- **Arrow Keys / WASD**: Pan camera
+- **S**: Save map
+- **L**: Load map
+- **N**: New map
+- **Q / ESC**: Exit editor
 
 ## Game Rules
 
@@ -101,24 +138,51 @@ python main.py
 ```
 SPICombat/
 ├── main.py           # Main game loop and entry point
+├── map_editor.py     # Visual map editor for creating custom maps
 ├── game_state.py     # Game state management and turn logic
 ├── hex_grid.py       # Hexagonal grid system and pathfinding
 ├── terrain.py        # Terrain types and properties
 ├── units.py          # Unit classes and combat resolution
-├── renderer.py       # Pygame visualization with image support
+├── renderer.py       # Pygame visualization with camera system
 ├── requirements.txt  # Python dependencies
 ├── images/           # Unit image files (optional)
 │   ├── blue_infantry.png
 │   ├── red_infantry.png
 │   ├── blue_cavalry.png
 │   └── ...
-└── README.md         # This file
+├── maps/             # Custom map files (JSON)
+│   └── custom_map.json
+├── README.md         # This file
+└── MAP_EDITOR.md     # Map editor documentation
 ```
 
 ## Architecture
 
+### Camera System
+The game now supports maps of any size with a camera/viewport system:
+- Window size is fixed and adapts to your screen resolution
+- Camera can be panned using arrow keys or WASD
+- Only visible hexes are rendered for optimal performance
+- Camera automatically clamps to map boundaries
+
 ### Hex Coordinate System
 The framework uses **odd-q offset coordinates** for rectangular hexagonal grid layout. Internally, it uses axial coordinates (q, r) for efficient hex operations like distance calculation, neighbor finding, and pathfinding. Odd columns are offset down by half a hex height to create the classic interlocking hex pattern.
+
+### Map Files
+Custom maps are stored as JSON files with the following structure:
+```json
+{
+  "width": 15,
+  "height": 12,
+  "tiles": {
+    "0,0": "plains",
+    "0,1": "forest",
+    "1,0": "hills"
+  }
+}
+```
+
+Maps can be created using the visual map editor and loaded in the main game.
 
 ### Custom Unit Images
 To use custom images for units, place PNG or JPG files in the `images/` directory with the naming convention:
@@ -197,6 +261,9 @@ def setup_custom_scenario(game: GameState):
 ## Future Enhancements
 
 Potential features to add:
+- ~~Map editor~~ ✅ Implemented
+- ~~Camera system for large maps~~ ✅ Implemented  
+- ~~Full-screen support~~ ✅ Implemented
 - Save/Load game state
 - AI opponents
 - Campaign mode with multiple scenarios

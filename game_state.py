@@ -19,7 +19,7 @@ class GamePhase(Enum):
 class GameState:
     """Manages the complete game state."""
     
-    def __init__(self, map_width: int = 15, map_height: int = 12):
+    def __init__(self, map_width: int = 15, map_height: int = 12, map_file: Optional[str] = None):
         self.grid = HexGrid(map_width, map_height)
         self.units: Dict[int, Unit] = {}  # unit_id -> Unit
         self.next_unit_id = 1
@@ -34,8 +34,38 @@ class GameState:
         self.reachable_hexes: Set[HexCoord] = set()
         self.attackable_hexes: Set[HexCoord] = set()
         
-        # Initialize map with default terrain
-        self._initialize_map()
+        # Initialize map with default terrain or load from file
+        if map_file:
+            self.load_map(map_file)
+        else:
+            self._initialize_map()
+    
+    def load_map(self, filename: str):
+        """Load a map from a JSON file."""
+        import json
+        
+        try:
+            with open(filename, 'r') as f:
+                map_data = json.load(f)
+            
+            # Resize grid if needed
+            if map_data["width"] != self.grid.width or map_data["height"] != self.grid.height:
+                self.grid = HexGrid(map_data["width"], map_data["height"])
+            
+            # Load tiles
+            for key, terrain_value in map_data["tiles"].items():
+                q, r = map(int, key.split(','))
+                coord = HexCoord(q, r)
+                terrain_type = TerrainType(terrain_value)
+                self.grid.hexes[coord] = HexTile(terrain_type)
+            
+            print(f"Map loaded from {filename}")
+        except FileNotFoundError:
+            print(f"Map file {filename} not found, using random terrain")
+            self._initialize_map()
+        except Exception as e:
+            print(f"Error loading map: {e}, using random terrain")
+            self._initialize_map()
     
     def _initialize_map(self):
         """Initialize the map with terrain."""

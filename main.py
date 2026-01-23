@@ -32,13 +32,30 @@ def setup_demo_scenario(game: GameState):
 
 def main():
     """Main game loop."""
+    import argparse
+    
+    # Parse command line arguments
+    parser = argparse.ArgumentParser(description='SPICombat - Hexagonal Wargame')
+    parser.add_argument('--map', type=str, help='Load a custom map file (JSON)')
+    parser.add_argument('--width', type=int, default=30, help='Map width (default: 30)')
+    parser.add_argument('--height', type=int, default=30, help='Map height (default: 30)')
+    args = parser.parse_args()
+    
+    # Initialize pygame to get display info
+    pygame.init()
+    display_info = pygame.display.Info()
+    screen_width = display_info.current_w
+    screen_height = display_info.current_h
     
     # Initialize game
-    game = GameState(map_width=15, map_height=12)
+    if args.map:
+        game = GameState(map_file=args.map)
+    else:
+        game = GameState(map_width=args.width, map_height=args.height)
     setup_demo_scenario(game)
     
-    # Initialize renderer
-    renderer = GameRenderer(game, hex_size=40)
+    # Initialize renderer with full screen dimensions
+    renderer = GameRenderer(game, hex_size=40, screen_width=screen_width, screen_height=screen_height)
     
     # Game loop
     clock = pygame.time.Clock()
@@ -53,6 +70,7 @@ def main():
     print("  - Click enemy units to attack (combat phase)")
     print("  - SPACE: Next phase")
     print("  - ESC: Deselect unit")
+    print("  - Arrow Keys or WASD: Pan camera")
     print("  - Q: Quit game")
     print("\nGame starts with BLUE team in MOVEMENT phase")
     print("=" * 50)
@@ -60,33 +78,46 @@ def main():
     while running:
         # Handle events
         for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            
-            elif event.type == pygame.MOUSEBUTTONDOWN:
-                if event.button == 1:  # Left click
-                    renderer.handle_click(event.pos)
-            
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_q:
+            match event.type:
+                case pygame.QUIT:
                     running = False
                 
-                elif event.key == pygame.K_ESCAPE:
-                    game.deselect_unit()
+                case pygame.MOUSEBUTTONDOWN:
+                    if event.button == 1:  # Left click
+                        renderer.handle_click(event.pos)
                 
-                elif event.key == pygame.K_SPACE:
-                    # Advance to next phase
-                    old_phase = game.current_phase
-                    old_team = game.active_team
-                    game.next_phase()
-                    
-                    if old_team != game.active_team:
-                        print(f"\n{'='*50}")
-                        print(f"Turn {game.current_turn} - {game.active_team.value.upper()} team")
-                        print(f"Phase: {game.current_phase.value.upper()}")
-                        print(f"{'='*50}")
-                    elif old_phase != game.current_phase:
-                        print(f"\nPhase changed to: {game.current_phase.value.upper()}")
+                case pygame.KEYDOWN:
+                    match event.key:
+                        case pygame.K_q:
+                            running = False
+                        
+                        case pygame.K_ESCAPE:
+                            game.deselect_unit()
+                        
+                        case pygame.K_SPACE:
+                            # Advance to next phase
+                            old_phase = game.current_phase
+                            old_team = game.active_team
+                            game.next_phase()
+                            
+                            if old_team != game.active_team:
+                                print(f"\n{'='*50}")
+                                print(f"Turn {game.current_turn} - {game.active_team.value.upper()} team")
+                                print(f"Phase: {game.current_phase.value.upper()}")
+                                print(f"{'='*50}")
+                            elif old_phase != game.current_phase:
+                                print(f"\nPhase changed to: {game.current_phase.value.upper()}")
+        
+        # Handle continuous key presses for camera panning
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_LEFT] or keys[pygame.K_a]:
+            renderer.move_camera(-renderer.camera_speed, 0)
+        if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
+            renderer.move_camera(renderer.camera_speed, 0)
+        if keys[pygame.K_UP] or keys[pygame.K_w]:
+            renderer.move_camera(0, -renderer.camera_speed)
+        if keys[pygame.K_DOWN] or keys[pygame.K_s]:
+            renderer.move_camera(0, renderer.camera_speed)
         
         # Check for game over
         winner = game.is_game_over()
