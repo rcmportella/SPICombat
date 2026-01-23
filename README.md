@@ -34,7 +34,9 @@ A Python-based framework for turn-based wargames on hexagonal maps, inspired by 
 
 ## Installation
 
-### Requirements
+### From Source
+
+#### Requirements
 - Python 3.8 or higher
 - pygame
 
@@ -49,6 +51,16 @@ pip install pygame
 ```bash
 sudo apt install python3-pygame
 ```
+
+### Standalone Executables
+
+Pre-built executables are available for Windows and Linux that don't require Python installation.
+
+Download the appropriate package from the releases page:
+- `SPICombat-Windows.zip` - For Windows users
+- `SPICombat-Linux.zip` - For Linux users
+
+Extract and run the executables directly. See [BUILD.md](BUILD.md) for building your own distributables.
 
 ## Running the Game
 
